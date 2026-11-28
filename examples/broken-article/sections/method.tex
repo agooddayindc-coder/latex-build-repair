@@ -1,0 +1,37 @@
+\section{Method}
+\label{sec:method}
+\label{sec:intro}
+
+The model is \tExtbf{linear} in the parameters and additive in the noise term.
+For a response $y_i$ and covariates $x_i$ we write
+\begin{equation}
+  y_i = \beta_0 + \beta_1 x_i + \varepsilon_i,
+  \label{eq:model}
+\end{equation}
+where $\varepsilon_i \sim \mathcal{N}(0, \sigma^2)$ and the errors are
+independent across $i$.
+
+Figure~\ref{fig:flow} summarises the pipeline and Table~\ref{tab:coef} lists
+the fitted coefficients.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\linewidth]{figures/flow}
+  \caption{Pipeline overview. The asset is intentionally absent.}
+  \label{fig:flow}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Coefficient estimates. The last row has one cell too many.}
+  \label{tab:coef}
+  \begin{tabular}{lrrr}
+    \toprule
+    Term & Estimate & Std.\ error & $t$ \\
+    \midrule
+    Intercept   & 0.31 & 0.07 & 4.43 \\
+    Slope       & 0.82 & 0.05 & 16.40 \\
+    Interaction & 0.04 & 0.02 & 2.00 & extra \\
+    \bottomrule
+  \end{tabular}
+\end{table}

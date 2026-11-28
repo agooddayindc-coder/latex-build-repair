@@ -1,0 +1,34 @@
+% !TeX program = pdflatex
+% Deliberately broken example used by examples/demo.py. The demo only reads
+% this project; it never edits it. Planted defects are listed in README.md.
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{A Minimal Paper With Planted Defects}
+\author{Example Author}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This short example exists so the linter, the log parser and the fix planner can
+be exercised without a TeX installation. It is not a scientific result.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+We study a linear response model and report the residual in
+Section~\ref{sec:method}. The dataset follows the protocol of
+\citet{smith2019} and an earlier report~\citep{ghost2020}.
+
+\input{sections/method}
+\input{sections/results}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

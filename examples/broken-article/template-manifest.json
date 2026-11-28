@@ -1,0 +1,15 @@
+{
+  "_comment": "Example template manifest. Not a real journal's rules: it only shows the schema lint.py reads. Pass with: python3 scripts/lint.py --root <project> --manifest <this file>",
+  "required_commands": [
+    {"command": "\\title", "severity": "error", "hint": "templates reject a submission without a title"},
+    {"command": "\\author", "severity": "error", "hint": "author block is required for double-blind metadata"},
+    {"command": "\\maketitle", "severity": "error", "hint": "without \\maketitle the front matter never renders"}
+  ],
+  "required_envs": [
+    {"env": "abstract", "severity": "error"}
+  ],
+  "required_any": [
+    {"any_of": ["\\keywords", "\\keyword"], "severity": "warning"},
+    {"any_of": ["\\bibliography", "\\addbibresource", "\\begin{thebibliography}"], "severity": "error"}
+  ]
+}

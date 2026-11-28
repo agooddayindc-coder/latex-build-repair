@@ -1,0 +1,11 @@
+Intentionally empty figure directory.
+
+figures/flow.pdf is referenced by sections/method.tex with
+\includegraphics but is deliberately NOT provided, so that:
+
+  * lint.py     reports FIG-MISSING and PKG-MISSING-GRAPHICX
+  * build.py    would report "File `figures/flow.pdf' not found" at compile time
+  * fixplan.py  classifies the fix as a missing-asset class with risk=low
+
+Do not add a placeholder PDF here. A placeholder would make the example stop
+demonstrating the "missing asset" failure path.

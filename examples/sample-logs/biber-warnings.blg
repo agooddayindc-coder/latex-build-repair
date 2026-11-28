@@ -1,0 +1,11 @@
+INFO - This is Biber 2.19
+INFO - Logfile is 'main.blg'
+INFO - Reading 'main.bcf'
+INFO - Found 4 citekeys in bib section 0
+INFO - Processing section 0
+INFO - Looking for bibtex format file 'refs.bib' for section 0
+WARN - I didn't find a database entry for 'ghost2020' (section 0)
+WARN - I didn't find a database entry for 'chen2021b' (section 0)
+WARN - entry with key 'smith2019' is missing a field 'year' (section 0)
+INFO - WARNINGS: 3
+INFO - ERRORS: 0

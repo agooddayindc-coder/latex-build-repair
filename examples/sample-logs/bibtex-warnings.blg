@@ -1,0 +1,9 @@
+This is BibTeX, Version 0.99d (TeX Live 2023)
+Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
+The top-level auxiliary file: main.aux
+The style file: plainnat.bst
+Database file #1: refs.bib
+Warning--I didn't find a database entry for "ghost2020"
+Warning--I didn't find a database entry for "chen2021b"
+Warning--entry type for "dataset2018" isn't style-file supported by plainnat.bst
+(There were 3 warnings)

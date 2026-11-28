@@ -1,0 +1,23 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2024.2.20)  28 NOV 2026 21:32
+entering extended mode
+ restricted \write18 enabled.
+**main.tex
+(./main.tex
+LaTeX2e <2023-11-01> patch level 1
+L3 programming layer <2024-02-20>
+(/usr/local/texlive/2023/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2023/05/17 v1.4n Standard LaTeX document class
+(/usr/local/texlive/2023/texmf-dist/tex/latex/base/size10.clo))
+(/usr/local/texlive/2023/texmf-dist/tex/latex/natbib/natbib.sty)
+(./main.aux)
+LaTeX Warning: Citation `ghost2020' on page 1 undefined on input line 22.
+
+LaTeX Warning: Reference `fig:missing' on page 1 undefined on input line 25.
+
+(./sections/results.tex
+Overfull \hbox (14.22636pt too wide) in paragraph at lines 31--33
+[]\OT1/cmr/m/n/10 This line is intentionally wider than the text block so the
+[1] [2])
+LaTeX Warning: There were undefined references.
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+Transcript written on main.log.
