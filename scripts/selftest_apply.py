@@ -18,6 +18,7 @@ MAIN = r"""\documentclass{article}
 \usepackage{amsmath}
 \begin{document}
 \section{First}\label{sec:a}
+\tExtbf{note}
 \citet{smith2019}
 \includegraphics{figures/x}
 \href{https://example.org}{a link}
@@ -49,12 +50,19 @@ def main():
     Lint = json.load(open(lint_out, encoding="utf-8"))
     codes = {i["code"] for i in Lint["issues"]}
 
+    # a log that names the mistyped macro, as logparse now reports it
+    log_path = os.path.join(root, "log.json")
+    json.dump({"errors": [{"class": "undefined-control-sequence", "file": "main.tex",
+                           "line": 5, "token": "\\tExtbf", "cascaded": False}]},
+              open(log_path, "w", encoding="utf-8"))
+
     # 1. dry run changes nothing on disk
     apply_out = os.path.join(root, "apply.json")
-    A.main(["--root", root, "--lint", lint_out, "--out", apply_out, "--dry-run"])
+    A.main(["--root", root, "--lint", lint_out, "--log", log_path, "--out", apply_out, "--dry-run"])
     rep = json.load(open(apply_out, encoding="utf-8"))
-    check("dry run reports three classes", rep["status"] == "dry_run"
-          and {c["class"] for c in rep["changes"]} == {"add-package", "rename-shadowed-label", "close-environment"},
+    check("dry run reports four classes", rep["status"] == "dry_run"
+          and {c["class"] for c in rep["changes"]} ==
+          {"add-package", "rename-shadowed-label", "close-environment", "fix-macro-typo"},
           ",".join(sorted({c["class"] for c in rep["changes"]})))
     check("dry run merges the early packages into one line",
           any(c.get("packages") and set(c["packages"]) >= {"graphicx", "natbib"} for c in rep["changes"]),
@@ -64,7 +72,7 @@ def main():
     check("dry run leaves files untouched", open(os.path.join(root, "main.tex"), encoding="utf-8").read() == MAIN)
 
     # 2. real run
-    A.main(["--root", root, "--lint", lint_out, "--out", apply_out])
+    A.main(["--root", root, "--lint", lint_out, "--log", log_path, "--out", apply_out])
     rep = json.load(open(apply_out, encoding="utf-8"))
     new_main = open(os.path.join(root, "main.tex"), encoding="utf-8").read()
     new_part = open(os.path.join(root, "part.tex"), encoding="utf-8").read()
@@ -72,6 +80,9 @@ def main():
     check("guard passed", rep["guard"]["passed"] is True, rep["guard"]["reason"])
     check("packages inserted once", new_main.count("\\usepackage{") - MAIN.count("\\usepackage{") == 2,
           str([l for l in new_main.split("\n") if l.startswith("\\usepackage")]))
+    check("typo corrected from log evidence", "\\textbf{note}" in new_main and "\\tExtbf" not in new_main)
+    check("ambiguous tokens are left alone", A.suggest_macro("\\foo") == (None, None))
+    check("real commands are not 'fixed'", A.suggest_macro("\\textbf") == (None, None))
     check("natbib and graphicx share one line",
           any(("natbib" in l and "graphicx" in l) for l in new_main.split("\n")))
     href_line = next((i for i, l in enumerate(new_main.split("\n")) if "hyperref" in l), -1)
