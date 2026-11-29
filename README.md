@@ -47,13 +47,19 @@ python3 scripts/fixplan.py --lint /app/output/lint.json --log /app/output/log.js
 python3 scripts/fixplan.py --lint /app/output/lint.json \
         --guard /app/work/before.tex /app/work/after.tex --out /app/output/guard.json
 
-# 6) 汇总 result.json（保留 output_contract 全部字段）
+# 6) 应用三类机械修复：补宏包 / 重命名被遮蔽的 label / 补 \end
+#    带备份与回滚；--verify 会重新编译，错误数上升就整体还原
+python3 scripts/apply.py --root /app/work --lint /app/output/lint.json \
+        --build /app/output/build.json --verify --out /app/output/apply.json
+
+# 7) 汇总 result.json（保留 output_contract 全部字段）
 python3 scripts/report.py --case /input/case.json --build /app/output/build.json \
         --lint /app/output/lint.json --plan /app/output/fixplan.json \
-        --log /app/output/log.json --outputs-dir /app/output --out /app/output/result.json
+        --apply /app/output/apply.json --log /app/output/log.json \
+        --outputs-dir /app/output --out /app/output/result.json
 ```
 
-一次性离线验证（不需要 TeX，会真的跑完 1–6 并打印摘要）：
+一次性离线验证（不需要 TeX，会真的跑完 1–7 并打印摘要）：
 
 ```bash
 python3 examples/demo.py            # 生成到临时目录
