@@ -121,6 +121,25 @@ def detect_bib(text):
     return "none", "no bibliography command found"
 
 
+def latexmk_usable(exe):
+    """latexmk is a Perl script in some distributions; a present file can still be unusable."""
+    if not exe:
+        return False, "latexmk not on PATH"
+    try:
+        proc = subprocess.run([exe, "-v"], capture_output=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        return False, "latexmk -v timed out"
+    except OSError as exc:
+        return False, "latexmk -v could not start: %s" % exc
+    text = ((proc.stdout or b"") + (proc.stderr or b"")).decode("utf-8", errors="replace")
+    if proc.returncode == 0:
+        return True, "latexmk -v succeeded"
+    low = text.lower()
+    if "perl" in low or "script engine" in low:
+        return False, "latexmk needs perl, which is not installed"
+    return False, "latexmk -v returned %s: %s" % (proc.returncode, first_line(text) or text[:160])
+
+
 def tool_version(cmd):
     exe = shutil.which(cmd)
     if not exe:
@@ -218,8 +237,15 @@ class Builder(object):
             out["total_seconds"] = round(time.time() - self.started, 3)
             return out
 
-        runner = "latexmk" if (tools.get("latexmk", {}).get("path") and not self.args.no_latexmk) else "manual"
+        mk_ok, mk_reason = latexmk_usable((tools.get("latexmk") or {}).get("path"))
+        if self.args.no_latexmk:
+            mk_ok, mk_reason = False, "disabled by --no-latexmk"
+        runner = "latexmk" if mk_ok else "manual"
         out["runner"] = runner
+        out["runner_reason"] = mk_reason
+        if not mk_ok and (tools.get("latexmk") or {}).get("path"):
+            out["warnings"].append(
+                "latexmk is installed but unusable (%s); using the manual multi-pass sequence" % mk_reason)
         out["commands"] = self.plan_commands(engine, bib, target, runner == "latexmk")
 
         if self.args.dry_run:
@@ -367,7 +393,7 @@ class Builder(object):
             "pdf_exists": os.path.isfile(pdf_path) if pdf_path else None,
             "rerun_required": diag.get("rerun_required"),
             "diagnosis": diag,
-            "stdout_tail": tail(stdout, 300) if stdout else tail(stderr, 300),
+            "stdout_tail": tail((stdout + "\n" + stderr).strip(), 300) if (stdout or stderr) else "",
         }
 
     def diagnose(self, log_path):
