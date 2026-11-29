@@ -28,6 +28,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lint as lintmod  # noqa: E402
+
 VERSION = "1.0"
 PACKAGE_CODE_PREFIX = "PKG-MISSING-"
 LATE_PACKAGES = {"hyperref"}          # must be loaded after nearly everything else
@@ -187,6 +190,77 @@ def plan_typo_fixes(root, logs):
                 "confidence": confidence,
             })
     return changes
+
+
+def row_cell_counts(root, rel):
+    """[(begin_line, spec, ncols, [(line, cells)])] for every tabular in one file."""
+    text = read(os.path.join(root, rel))
+    masked = lintmod.strip_comments(lintmod.mask_verbatim(text))
+    starts = lintmod.build_line_index(text)
+    out = []
+    for spec, body, base in lintmod.iter_tabulars(masked, starts):
+        ncols, _fixed = lintmod.spec_columns(spec)
+        offset = masked.find(body)
+        rows, pos = [], 0
+        for chunk in body.split("\\\\"):
+            plain = re.sub(r"\\(?:toprule|midrule|bottomrule|hline)", "", chunk).strip()
+            if plain and not plain.startswith("\\end"):
+                # the chunk still carries the previous row's newline; skip it
+                lead = len(chunk) - len(chunk.lstrip("\r\n \t"))
+                line = lintmod.line_of(starts, offset + pos + lead) if offset >= 0 else base
+                rows.append((line, len(lintmod.split_top(plain, "&"))))
+            pos += len(chunk) + 2
+        out.append((base, spec, ncols, rows))
+    return out
+
+
+def plan_table_fixes(root, issues):
+    """Fix the spec only when every row agrees; a deviating row needs a human.
+
+    Two different faults hide behind one code: a wrong column spec (all rows
+    agree, spec disagrees) and a wrong row (spec matches the majority, one row
+    does not). Only the first has a mechanical answer that loses no content.
+    """
+    changes, advisories = [], []
+    files = sorted({it["file"] for it in issues if it.get("code") == "TAB-COLCOUNT"})
+    for rel in files:
+        if not os.path.isfile(os.path.join(root, rel)):
+            continue
+        for base, spec, ncols, rows in row_cell_counts(root, rel):
+            counts = {n for _ln, n in rows}
+            if not counts or counts == {ncols}:
+                continue
+            if len(counts) == 1:
+                n = counts.pop()
+                if n > ncols:
+                    fill = spec.strip()[-1] if spec.strip() else "c"
+                    new_spec = spec + fill * (n - ncols)
+                    changes.append({
+                        "file": rel, "line": base, "class": "fix-column-spec",
+                        "before": "{%s}" % spec, "after": "{%s}" % new_spec,
+                        "reason": "every row has %d cells but the spec declares %d" % (n, ncols),
+                        "insert": False, "old_token": "{%s}" % spec,
+                        "new_token": "{%s}" % new_spec, "confidence": "medium",
+                    })
+                else:
+                    advisories.append({
+                        "file": rel, "line": base, "class": "column-spec-wider-than-content",
+                        "reason": "spec declares %d columns but every row has %d; removing a column "
+                                  "changes the layout" % (ncols, n),
+                    })
+                continue
+            bad = [(ln, n) for ln, n in rows if n != ncols]
+            advisories.append({
+                "file": rel, "line": base, "class": "row-cell-count",
+                "reason": "spec declares %d columns; %s. Two edits would fix it and they mean "
+                          "different things: delete the extra cell(s), or widen the spec to %d "
+                          "columns. Deletion is not performed automatically."
+                          % (ncols,
+                             ", ".join("line %d has %d" % (ln, n) for ln, n in bad),
+                             max(n for _ln, n in rows)),
+                "rows": [ln for ln, _n in bad],
+            })
+    return changes, advisories
 
 
 def plan_package_fix(root, issues, main):
@@ -423,15 +497,23 @@ def main(argv=None):
     logs = [json.loads(read(p)) for p in args.log if p and os.path.isfile(p)]
     changes = plan_typo_fixes(root, logs)
     changes += plan_package_fix(root, issues, main_file)
+    table_changes, advisories = plan_table_fixes(root, issues)
+    changes += table_changes
     changes += plan_label_fixes(root, issues, main_file)
     changes += plan_env_fixes(root, issues)
 
     report = {"tool": "apply", "version": VERSION, "root": root, "status": "nothing",
-              "changes": changes, "diff": {}, "verification": {}, "guard": {}}
+              "changes": changes, "advisories": advisories, "diff": {},
+              "verification": {}, "guard": {}}
 
     if not changes:
         write(args.out, json.dumps(report, ensure_ascii=False, indent=2))
-        print("apply: nothing to do (%d issue(s) scanned)" % len(issues))
+        msg = "apply: nothing to do (%d issue(s) scanned)" % len(issues)
+        if advisories:
+            msg += "; %d advisory item(s) need a human" % len(advisories)
+        print(msg)
+        for adv in advisories:
+            print("   [advice] %s %s - %s" % (adv["class"], adv["file"], adv["reason"][:90]))
         return 0
 
     files = sorted({c["file"] for c in changes})
