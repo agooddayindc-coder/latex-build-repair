@@ -142,18 +142,20 @@ checkable version of "don't delete content to pass the build".
 
 ### 6. Apply the mechanical subset (≤ 120 s)
 
-Diagnosis is not a deliverable. Three classes can be fixed without guessing what
+Diagnosis is not a deliverable. Four classes can be fixed without guessing what
 the author meant, and only these are attempted:
 
 | Class | What the script writes |
 |-------|------------------------|
 | `PKG-MISSING-<PKG>` (graphicx, booktabs, natbib, hyperref, xcolor, siunitx, amsmath, amssymb, multirow, bm, tabularx, longtable, makecell) | one `\usepackage{...}` line in the preamble; `hyperref` is placed after the other packages |
+| `undefined-control-sequence` with a token | replaces the token when exactly one known command is one keystroke away (`\tExtbf` → `\textbf`); case-only differences are `high` confidence, transpositions `medium` |
 | `LBL-DUP` | renames the **shadowed** label; keeps the definition every `\ref` already resolves to |
 | `ENV-UNCLOSED` | one `\end{...}` before `\end{document}` or at end of file |
 
 ```bash
 python3 scripts/apply.py --root /app/work --lint /app/output/lint.json \
-    --build /app/output/build.json --verify --out /app/output/apply.json
+    --log /app/output/log.json --build /app/output/build.json \
+    --verify --out /app/output/apply.json
 ```
 
 Rules enforced in code, not prose:
@@ -165,7 +167,9 @@ Rules enforced in code, not prose:
   new error class appears, files are restored from `.apply-backup/` and `status`
   becomes `rolled_back`.
 
-The package list is a table, not a chain of `if`s: adding a row in
+The typo table only *suggests*: a token that is a real command is never touched,
+and a token with two plausible neighbours is reported rather than rewritten. The
+package list is a table, not a chain of `if`s: adding a row in
 `lint.PACKAGE_RULES` both reports the problem and makes `apply.py` able to fix it.
 Only commands with a single known provider are listed — a command several packages
 define is reported as unsupported rather than guessed at.
