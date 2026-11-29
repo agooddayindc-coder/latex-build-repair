@@ -172,6 +172,18 @@ def current_file(events, offset):
     return name
 
 
+def undefined_token(lines, start, span=4):
+    """The token TeX choked on appears right after the message: l.5 \tExtbf"""
+    for j in range(start, min(start + span, len(lines))):
+        m = L_RE.match(lines[j].strip())
+        if not m:
+            continue
+        body = lines[j].strip()[m.end():]
+        token = re.search(r"\\[A-Za-z@]+", body)
+        return token.group(0) if token else None
+    return None
+
+
 def parse_latex(text, base):
     lines = text.splitlines()
     offsets = []
@@ -197,11 +209,16 @@ def parse_latex(text, base):
         if m:
             msg = m.group("msg").strip()
             cls = classify(msg)
-            errors.append({
+            entry = {
                 "order": order, "class": cls, "file": rel(m.group("file"), base),
                 "line": int(m.group("line")), "message": msg,
                 "raw": stripped, "source": "latex",
-            })
+            }
+            if cls == "undefined-control-sequence":
+                token = undefined_token(lines, i + 1)
+                if token:
+                    entry["token"] = token
+            errors.append(entry)
             order += 1
             i += 1
             continue
