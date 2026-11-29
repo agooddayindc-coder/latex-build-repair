@@ -34,6 +34,63 @@ LATE_PACKAGES = {"hyperref"}          # must be loaded after nearly everything e
 TRAILING_PACKAGES = {"cleveref", "glossaries", "nomencl"}   # must stay after hyperref
 
 
+# Commands a typo is compared against. Only used to answer "did you mean X?",
+# never to decide that a working command is wrong.
+KNOWN_COMMANDS = set("""
+textbf textit texttt textsc textrm textsf emph underline textsuperscript textsubscript
+section subsection subsubsection paragraph chapter part title author date maketitle
+label ref eqref pageref autoref cref Cref nameref cite citep citet citealt citealp citeauthor citeyear
+begin end item caption centering includegraphics captionof
+toprule midrule bottomrule cmidrule addlinespace
+hline cline multicolumn multirow makecell thead
+frac dfrac tfrac sqrt sum prod int oint lim log ln exp sin cos tan max min arg
+alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu
+nu xi pi rho sigma tau upsilon phi varphi chi psi omega
+Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega
+infty partial nabla times cdot cdots ldots dots vdots ddots pm mp leq geq neq approx sim
+equiv propto subset supset in notin cup cap forall exists neg land lor
+left right big Big bigl bigr middle
+mathrm mathbf mathit mathcal mathbb mathfrak mathsf mathtt bm boldsymbol
+label textcolor colorbox href url footnote thanks
+itemize enumerate description figure table tabular tabularx longtable equation align gather cases
+newpage cleardoublepage vspace hspace smallskip medskip bigskip noindent par
+si SI num qty unit
+""".split())
+
+
+def _variants(word):
+    """All one-edit neighbours: adjacent swap, deletion, insertion, substitution."""
+    out = set()
+    for i in range(len(word) - 1):
+        out.add(word[:i] + word[i + 1] + word[i] + word[i + 2:])
+    for i in range(len(word)):
+        out.add(word[:i] + word[i + 1:])
+    for i in range(len(word) + 1):
+        for c in "abcdefghijklmnopqrstuvwxyz":
+            out.add(word[:i] + c + word[i:])
+    for i in range(len(word)):
+        for c in "abcdefghijklmnopqrstuvwxyz":
+            out.add(word[:i] + c + word[i + 1:])
+    return out
+
+
+def suggest_macro(token):
+    """Return (suggestion, confidence) for a mistyped control sequence, or (None, None)."""
+    if not token or not token.startswith("\\"):
+        return None, None
+    word = token[1:]
+    if word in KNOWN_COMMANDS:
+        return None, None          # it is a real command; the failure is elsewhere
+    low = word.lower()
+    for cand in KNOWN_COMMANDS:
+        if cand.lower() == low:
+            return "\\" + cand, "high"        # case-only difference: \tExtbf -> \textbf
+    hits = {c for c in KNOWN_COMMANDS if c.lower() in _variants(low)}
+    if len(hits) == 1:
+        return "\\" + hits.pop(), "medium"    # one transposition/edit away
+    return None, None              # ambiguous or unrelated: do not guess
+
+
 def package_for(code):
     """PKG-MISSING-NATBIB -> natbib; anything else -> None."""
     if not code or not code.startswith(PACKAGE_CODE_PREFIX):
@@ -99,6 +156,37 @@ def document_labels(root, main):
 
 def find_main(root, lint):
     return lint.get("main") or "main.tex"
+
+
+def plan_typo_fixes(root, logs):
+    changes = []
+    seen = set()
+    for log in logs:
+        for e in log.get("errors", []):
+            if e.get("class") != "undefined-control-sequence" or e.get("cascaded"):
+                continue
+            token = e.get("token")
+            fix, confidence = suggest_macro(token)
+            if not fix:
+                continue
+            key = (e["file"], e["line"], token)
+            if key in seen:
+                continue
+            path = os.path.join(root, e["file"])
+            if not os.path.isfile(path):
+                continue
+            lines = read(path).split("\n")
+            if not (0 < e["line"] <= len(lines)) or token not in lines[e["line"] - 1]:
+                continue
+            seen.add(key)
+            changes.append({
+                "file": e["file"], "line": e["line"], "class": "fix-macro-typo",
+                "before": token, "after": fix,
+                "reason": "%s is undefined; %s is one keystroke away" % (token, fix),
+                "insert": False, "old_token": token, "new_token": fix,
+                "confidence": confidence,
+            })
+    return changes
 
 
 def plan_package_fix(root, issues, main):
@@ -261,7 +349,7 @@ def diff_of(before, after, rel):
         fromfile="a/" + rel, tofile="b/" + rel, n=2))
 
 
-def guard_no_loss(before, after, rel):
+def guard_no_loss(before, after, rel, allowed=()):
     """Every changed line must differ only by a label rename; nothing may vanish."""
     a = before.split("\n")
     b = after.split("\n")
@@ -280,8 +368,11 @@ def guard_no_loss(before, after, rel):
             if (i2 - i1) != (j2 - j1):
                 return False, "uneven replacement at line %d" % (i1 + 1)
             for old, new in zip(a[i1:i2], b[j1:j2]):
-                if LABEL_RE.sub("", old) != LABEL_RE.sub("", new):
-                    return False, "line %d changed beyond the label" % (i1 + 1)
+                if LABEL_RE.sub("", old) == LABEL_RE.sub("", new):
+                    continue
+                if any(old.replace(o, n) == new for o, n in allowed):
+                    continue
+                return False, "line %d changed beyond a label or a known macro typo" % (i1 + 1)
             continue
     return True, ""
 
@@ -317,6 +408,7 @@ def main(argv=None):
     ap.add_argument("--lint", required=True, help="lint.json from lint.py")
     ap.add_argument("--out", required=True, help="apply.json")
     ap.add_argument("--build", default=None, help="build.json measured before applying")
+    ap.add_argument("--log", action="append", default=[], help="logparse JSON (repeatable)")
     ap.add_argument("--verify", action="store_true", help="rebuild after applying and compare")
     ap.add_argument("--deadline", type=float, default=240.0)
     ap.add_argument("--dry-run", action="store_true")
@@ -328,7 +420,9 @@ def main(argv=None):
     issues = lint.get("issues", [])
     main_file = find_main(root, lint)
 
-    changes = plan_package_fix(root, issues, main_file)
+    logs = [json.loads(read(p)) for p in args.log if p and os.path.isfile(p)]
+    changes = plan_typo_fixes(root, logs)
+    changes += plan_package_fix(root, issues, main_file)
     changes += plan_label_fixes(root, issues, main_file)
     changes += plan_env_fixes(root, issues)
 
@@ -358,7 +452,9 @@ def main(argv=None):
 
     ok, why = True, ""
     for rel in files:
-        good, reason = guard_no_loss(before[rel], after[rel], rel)
+        pairs = [(c["old_token"], c["new_token"]) for c in changes
+                 if c.get("old_token") and c.get("new_token")]
+        good, reason = guard_no_loss(before[rel], after[rel], rel, pairs)
         if not good:
             ok, why = False, "%s: %s" % (rel, reason)
             break
