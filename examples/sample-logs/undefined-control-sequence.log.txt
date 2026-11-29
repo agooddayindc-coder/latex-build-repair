@@ -1,0 +1,49 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2024.2.20)  28 NOV 2026 21:30
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**main.tex
+(./main.tex
+LaTeX2e <2023-11-01> patch level 1
+L3 programming layer <2024-02-20>
+(/usr/local/texlive/2023/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2023/05/17 v1.4n Standard LaTeX document class
+(/usr/local/texlive/2023/texmf-dist/tex/latex/base/size10.clo))
+(/usr/local/texlive/2023/texmf-dist/tex/latex/graphics/graphicx.sty
+(/usr/local/texlive/2023/texmf-dist/tex/latex/graphics/keyval.sty)
+(/usr/local/texlive/2023/texmf-dist/tex/latex/graphics/graphics.sty
+(/usr/local/texlive/2023/texmf-dist/tex/latex/trig/trig.sty)))
+(./sections/method.tex
+./sections/method.tex:14: Undefined control sequence.
+l.14 The model is \tExtbf{linear} in the parameters
+                                                 and additive in the noise term.
+./sections/method.tex:14: Missing $ inserted.
+<inserted text> 
+                $
+l.14 The model is \tExtbf{linear} in the parameters
+                                                 and additive in the noise term.
+./sections/method.tex:14: Emergency stop.
+<read *> 
+         
+l.14 The model is \tExtbf{linear} in the parameters
+                                                 and additive in the noise term.
+)
+(./main.aux
+./main.aux:3: Undefined control sequence.
+l.3 \tExtbf
+            {linear}
+)
+./main.tex:41: LaTeX Error: File `figures/flow.pdf' not found.
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help.
+ ...                                              
+                                                  
+l.41 \includegraphics[width=0.8\linewidth]{figures/flow}
+                                                       
+./main.tex:41: Emergency stop.
+<read *> 
+         
+l.41 \includegraphics[width=0.8\linewidth]{figures/flow}
+                                                       
+!  ==> Fatal error occurred, no output PDF file produced!
+Transcript written on main.log.
