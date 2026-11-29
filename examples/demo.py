@@ -31,10 +31,10 @@ PROJECT = os.path.join(HERE, "broken-article")
 LOGS = os.path.join(HERE, "sample-logs")
 
 EXPECTED_FIRST = {
-    "undefined-control-sequence.log": "undefined-control-sequence",
-    "missing-dollar.log": "missing-math-shift",
-    "undefined-citation.log": None,          # warnings only
-    "overfull-rerun.log": None,              # warnings only
+    "undefined-control-sequence.log.txt": "undefined-control-sequence",
+    "missing-dollar.log.txt": "missing-math-shift",
+    "undefined-citation.log.txt": None,          # warnings only
+    "overfull-rerun.log.txt": None,              # warnings only
     "bibtex-warnings.blg.txt": None,         # warnings only
     "bibtex-missing-db.blg.txt": "missing-file",
     "biber-warnings.blg.txt": None,          # warnings only
@@ -172,11 +172,11 @@ def main(argv=None):
         got = fe["class"] if fe else None
         check("%s first_error" % name, got == expected, "expected=%s got=%s" % (expected, got))
 
-    cascaded = parsed["undefined-control-sequence.log"]
+    cascaded = parsed["undefined-control-sequence.log.txt"]
     check("cascade suppression hides the .aux fallout",
           any(e["cascaded"] and e["file"].endswith(".aux") for e in cascaded["errors"]))
     check("undefined citation fixture still requests a rerun",
-          parsed["undefined-citation.log"]["rerun_required"] is True)
+          parsed["undefined-citation.log.txt"]["rerun_required"] is True)
     check("biber log is parsed as biber by content, not by extension",
           parsed["biber-warnings.blg.txt"]["source_kind"] == "biber")
 
