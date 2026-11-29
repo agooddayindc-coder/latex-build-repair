@@ -142,13 +142,14 @@ checkable version of "don't delete content to pass the build".
 
 ### 6. Apply the mechanical subset (≤ 120 s)
 
-Diagnosis is not a deliverable. Four classes can be fixed without guessing what
+Diagnosis is not a deliverable. Five classes can be fixed without guessing what
 the author meant, and only these are attempted:
 
 | Class | What the script writes |
 |-------|------------------------|
 | `PKG-MISSING-<PKG>` (graphicx, booktabs, natbib, hyperref, xcolor, siunitx, amsmath, amssymb, multirow, bm, tabularx, longtable, makecell) | one `\usepackage{...}` line in the preamble; `hyperref` is placed after the other packages |
 | `undefined-control-sequence` with a token | replaces the token when exactly one known command is one keystroke away (`\tExtbf` → `\textbf`); case-only differences are `high` confidence, transpositions `medium` |
+| `TAB-COLCOUNT` where **every** row agrees and the spec disagrees | appends the missing column letters to the spec (`{lrr}` → `{lrrr}`) |
 | `LBL-DUP` | renames the **shadowed** label; keeps the definition every `\ref` already resolves to |
 | `ENV-UNCLOSED` | one `\end{...}` before `\end{document}` or at end of file |
 
@@ -166,6 +167,12 @@ Rules enforced in code, not prose:
 - when `--verify` is given, the project is rebuilt; if hard errors increase or a
   new error class appears, files are restored from `.apply-backup/` and `status`
   becomes `rolled_back`.
+
+`TAB-COLCOUNT` hides two different faults. When every row agrees and only the spec
+disagrees, the spec is the typo and it is fixed. When the spec matches most rows and
+one row deviates, the answer depends on what the author meant — delete the extra
+cell or widen the table — so the row is reported in `advisories` with its line
+number and the two options, and nothing is rewritten.
 
 The typo table only *suggests*: a token that is a real command is never touched,
 and a token with two plausible neighbours is reported rather than rewritten. The
