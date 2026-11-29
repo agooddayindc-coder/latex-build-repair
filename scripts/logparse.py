@@ -419,15 +419,29 @@ def summarize(errors, warnings, base, source_kind, first=None):
     }
 
 
+def detect_kind(path, text):
+    """Decide latex / bibtex / biber from content first, extension only as a fallback.
+
+    Content matters because a fixture may be shipped with a neutral extension when
+    the platform rejects .blg, and a renamed file must still parse correctly.
+    """
+    low = path.lower()
+    head = text[:4000]
+    if re.search(r"This is Biber", head, re.I) or re.search(r"^INFO - ", head, re.M):
+        return "biber"
+    if re.search(r"This is BibTeX", head, re.I) or re.search(
+            r"^(?:Warning--|Database file #|I couldn't open database|I found no)", head, re.M | re.I):
+        return "bibtex"
+    if low.endswith(".blg"):
+        return "biber" if "biber" in head.lower() else "bibtex"
+    return "latex"
+
+
 def parse(path, kind="auto", base=None):
     text = read_log(path)
     base = base or os.path.dirname(os.path.abspath(path))
     if kind == "auto":
-        low = path.lower()
-        if low.endswith(".blg"):
-            kind = "biber" if re.search(r"^INFO - This is Biber", text, re.M) else "bibtex"
-        else:
-            kind = "latex"
+        kind = detect_kind(path, text)
     if kind in ("bibtex", "biber"):
         errors, warnings = parse_bibliography(text, base, kind)
         source_kind = kind
