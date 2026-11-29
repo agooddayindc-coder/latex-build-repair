@@ -6,6 +6,7 @@ It runs, in order:
     lint.py              -> lint.json
     logparse.py   x7     -> logparse/*.json  (4 .log + 3 bibliography logs)
     fixplan.py           -> fixplan.json  (merged, ordered, with a guard run)
+    apply.py             -> apply.json    (three mechanical fix classes, on a copy)
     report.py            -> result.json   (preserves a synthetic output_contract)
 
 Everything printed is a SYNTHETIC EXAMPLE built from examples/broken-article and
@@ -110,7 +111,7 @@ def main(argv=None):
     print("")
 
     # 1. build (dry run on purpose: no TeX is required for the demo)
-    print("[1/5] build.py --dry-run")
+    print("[1/6] build.py --dry-run")
     build_path = os.path.join(out_dir, "build.json")
     run(["scripts/build.py", "--root", rel(PROJECT), "--dry-run", "--out", build_path])
     build = load(build_path)
@@ -125,7 +126,7 @@ def main(argv=None):
           "status=%s" % build["status"])
 
     # 2. lint
-    print("\n[2/5] lint.py")
+    print("\n[2/6] lint.py")
     lint_path = os.path.join(out_dir, "lint.json")
     run(["scripts/lint.py", "--root", rel(PROJECT), "--out", lint_path])
     lint = load(lint_path)
@@ -152,7 +153,7 @@ def main(argv=None):
         check("template manifest adds TPL-MISSING", len(tpl_hits) >= 1)
 
     # 3. logparse over every fixture
-    print("\n[3/5] logparse.py x%d" % len(EXPECTED_FIRST))
+    print("\n[3/6] logparse.py x%d" % len(EXPECTED_FIRST))
     parsed = {}
     for name in sorted(EXPECTED_FIRST):
         src = os.path.join(LOGS, name)
@@ -181,7 +182,7 @@ def main(argv=None):
           parsed["biber-warnings.blg.txt"]["source_kind"] == "biber")
 
     # 4. fixplan (merged) + guard
-    print("\n[4/5] fixplan.py")
+    print("\n[4/6] fixplan.py")
     print("      note: the fixtures above describe different tiny projects, so this plan")
     print("      stress-tests the merger and ordering, not one project's fix list")
     plan_path = os.path.join(out_dir, "fixplan.json")
@@ -220,13 +221,27 @@ def main(argv=None):
     check("guard blocks content deletion", code == 2 and not g["ok"])
 
     # 5. report
-    print("\n[5/5] report.py")
+    print("\n[5/6] apply.py")
+    work_copy = os.path.join(out_dir, "work-copy")
+    if os.path.isdir(work_copy):
+        shutil.rmtree(work_copy)
+    shutil.copytree(PROJECT, work_copy)
+    apply_path = os.path.join(out_dir, "apply.json")
+    run(["scripts/apply.py", "--root", rel(work_copy), "--lint", rel(lint_path),
+         "--out", apply_path])
+    applied = load(apply_path)
+    print("      status=%s changes=%d guard=%s"
+          % (applied["status"], len(applied["changes"]), applied["guard"]["passed"]))
+    for ch in applied["changes"]:
+        print("        [%s] %s:%s -> %s" % (ch["class"], ch["file"], ch["line"], ch["after"]))
+
+    print("\n[6/6] report.py")
     case_path = os.path.join(out_dir, "case.json")
     with open(case_path, "w", encoding="utf-8") as fh:
         json.dump({"case_id": "demo-synthetic-case", "output_contract": CONTRACT}, fh, indent=2)
     result_path = os.path.join(out_dir, "result.json")
     cmd = ["scripts/report.py", "--case", rel(case_path), "--build", rel(build_path),
-           "--lint", rel(lint_path), "--plan", rel(plan_path),
+           "--lint", rel(lint_path), "--plan", rel(plan_path), "--apply", apply_path,
            "--outputs-dir", out_dir, "--out", result_path]
     for name in sorted(parsed):
         cmd += ["--log", rel(os.path.join(logs_dir, name + ".json"))]
@@ -245,6 +260,14 @@ def main(argv=None):
           all(k in result for k in CONTRACT))
     check("result keeps case_id", result["case_id"] == "demo-synthetic-case")
     check("status reflects the missing runtime", result["status"] in ("missing_runtime", "partial"))
+    check("apply planned three fix classes",
+          {c["class"] for c in applied["changes"]} ==
+          {"add-package", "rename-shadowed-label", "close-environment"},
+          ",".join(sorted({c["class"] for c in applied["changes"]})))
+    check("apply kept the guard green", applied["guard"]["passed"] is True)
+    check("apply never touched the bundled fixture",
+          open(os.path.join(PROJECT, "sections/results.tex"), encoding="utf-8").read().count("\\end{itemize}") == 0)
+    check("result carries the applied changes", len(result["changes"]) == 3)
 
     print("\n" + "-" * 72)
     print("files written:")
