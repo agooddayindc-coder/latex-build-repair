@@ -31,8 +31,8 @@ HOME_PATHS = re.compile(r"(/home/[A-Za-z]|/Users/[A-Za-z]|[A-Za-z]:\\Users\\[A-Z
 BARE_PYTHON = re.compile(r"(?:^|[\s`$>(])python\s+(?:-|scripts/|examples/|\w+\.py)")
 TEXT_EXT = {".md", ".py", ".json", ".txt", ".tex", ".bib", ".yaml", ".yml", ".cfg", ".toml"}
 # Extensions the submission precheck has been observed to reject outright.
-# .blg was rejected on 2026-11-29: "unsupported Skill resource: biber-warnings.blg".
-REJECTED_EXT = {".blg", ".aux", ".bbl", ".out", ".pyc", ".zip", ".exe", ".dll", ".so"}
+# .blg and .log were both rejected on 2026-11-29, one per round:/n# "unsupported Skill resource: biber-warnings.blg" then "... missing-dollar.log".
+REJECTED_EXT = {".blg", ".log", ".aux", ".bbl", ".out", ".pyc", ".zip", ".exe", ".dll", ".so"}
 
 
 def walk(root):
