@@ -29,10 +29,17 @@ import subprocess
 import sys
 
 VERSION = "1.0"
-SUPPORTED_PACKAGES = {
-    "PKG-MISSING-GRAPHICX": "graphicx",
-    "PKG-MISSING-BOOKTABS": "booktabs",
-}
+PACKAGE_CODE_PREFIX = "PKG-MISSING-"
+LATE_PACKAGES = {"hyperref"}          # must be loaded after nearly everything else
+TRAILING_PACKAGES = {"cleveref", "glossaries", "nomencl"}   # must stay after hyperref
+
+
+def package_for(code):
+    """PKG-MISSING-NATBIB -> natbib; anything else -> None."""
+    if not code or not code.startswith(PACKAGE_CODE_PREFIX):
+        return None
+    pkg = code[len(PACKAGE_CODE_PREFIX):].lower()
+    return pkg if re.fullmatch(r"[a-z][a-z0-9]*", pkg) else None
 LABEL_RE = re.compile(r"\\label\{([^}]*)\}")
 REF_RE = re.compile(r"\\(?:ref|eqref|cref|Cref|autoref|pageref)\{([^}]*)\}")
 INPUT_RE = re.compile(r"\\(?:input|include)\{([^}]*)\}")
@@ -97,7 +104,7 @@ def find_main(root, lint):
 def plan_package_fix(root, issues, main):
     wanted = []
     for it in issues:
-        pkg = SUPPORTED_PACKAGES.get(it.get("code"))
+        pkg = package_for(it.get("code"))
         if pkg and pkg not in wanted:
             wanted.append(pkg)
     if not wanted:
@@ -108,26 +115,36 @@ def plan_package_fix(root, issues, main):
     lines = read(path).split("\n")
     preamble_end = next((i for i, l in enumerate(lines) if DOCBEGIN_RE.search(l)), len(lines))
     head = "\n".join(lines[:preamble_end])
-    existing = set(re.findall(r"\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}", head))
-    existing = {p.strip() for group in existing for p in group.split(",")}
-    todo = [p for p in wanted if p not in existing]
+    loaded = set()
+    for group in re.findall(r"\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}", head):
+        loaded.update(p.strip() for p in group.split(","))
+    todo = [p for p in wanted if p not in loaded]
     if not todo:
         return []
-    last_pkg = -1
-    for i in range(preamble_end):
-        if USEPKG_RE.match(lines[i]):
-            last_pkg = i
-    insert_at = last_pkg + 1 if last_pkg >= 0 else preamble_end
-    return [{
-        "file": main,
-        "line": insert_at + 1,
-        "class": "add-package",
-        "before": "",
-        "after": "\\usepackage{%s}" % ",".join(todo),
-        "reason": "commands are used but the providing package is not loaded",
-        "insert": True,
-        "packages": todo,
-    }]
+    changes = []
+    early = [p for p in todo if p not in LATE_PACKAGES]
+    late = [p for p in todo if p in LATE_PACKAGES]
+    if early:
+        last_pkg = max((i for i in range(preamble_end) if USEPKG_RE.match(lines[i])), default=-1)
+        at = last_pkg + 1 if last_pkg >= 0 else preamble_end
+        changes.append({
+            "file": main, "line": at + 1, "class": "add-package", "before": "",
+            "after": "\\usepackage{%s}" % ",".join(early),
+            "reason": "commands are used but the providing package is not loaded",
+            "insert": True, "packages": early,
+        })
+    if late:
+        at = preamble_end
+        while at > 0 and re.search(r"\\usepackage(?:\[[^\]]*\])?\{(?:%s)\}" % "|".join(TRAILING_PACKAGES),
+                                   lines[at - 1]):
+            at -= 1
+        changes.append({
+            "file": main, "line": at + 1, "class": "add-package", "before": "",
+            "after": "\\usepackage{%s}" % ",".join(late),
+            "reason": "hyperref must be loaded after the other packages",
+            "insert": True, "packages": late, "late": True,
+        })
+    return changes
 
 
 def plan_label_fixes(root, issues, main):
