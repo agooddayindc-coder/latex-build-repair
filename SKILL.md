@@ -220,6 +220,7 @@ Note the honesty: no engine was found, so the status is `missing_runtime`, not
 | Situation | Behaviour |
 |-----------|-----------|
 | No TeX engine | `missing_runtime`; lint, logparse, fixplan and report still run |
+| `latexmk` on PATH but unusable (e.g. missing perl) | `latexmk -v` is probed first; on failure the manual multi-pass runs and `runner_reason` records why. Never reports "failed" without a log |
 | No PDF produced | `failed`; never reported as complete |
 | PDF exists but errors remain | `partial` with the remaining hard-error count |
 | Deadline reached | stops before the next round, `partial`, reason recorded |
