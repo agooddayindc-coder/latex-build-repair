@@ -39,7 +39,7 @@ skill directory. Commands use `python3`; if it is absent run
 | `BRACE-UNCLOSED` | static: `{` never matched | Missing `}` | Close the group before the next section | Adding braces until it compiles | `lint.py` |
 | `ENV-UNCLOSED` | static: `\begin{x}` with no `\end{x}` | Missing terminator | Add `\end{x}` at the intended end | Deleting the block | `lint.py` |
 | `MATH-DOLLAR-ODD` / `MATH-DISPLAY-ODD` | static: odd `$`, unbalanced `\[ \]` | Delimiter imbalance | Pair the delimiters; prefer `\( \)` | Removing the formula | `lint.py` then rebuild |
-| `TAB-COLCOUNT` | static: row cells > spec columns | Extra `&` or a lost `\multicolumn` | Drop the `&` or add the span | Deleting a numeric cell | `lint.py` then rebuild |
+| `TAB-COLCOUNT` | static: a row's `&` count differs from the spec | spec typo, or one row typo | All rows agree → extend the spec (`apply.py` does it); one row deviates → delete the cell or widen, author's call | Deleting a cell to silence the warning | `lint.py` clears; the table still shows the same numbers |
 | `TAB-WIDTH-RISK` | static: ≥5 columns, no `p{}`/`X` | Table cannot fit the text width | Use `p{}`/`tabularx`, or reduce font | `\resizebox` the table | Visual check of the PDF, `overfull` count |
 | `PKG-MISSING-GRAPHICX` | static: `\includegraphics` without `graphicx` | Package not loaded | Add `\usepackage{graphicx}` after confirming availability | Removing the figures | Rebuild |
 | `PKG-MISSING-BOOKTABS` | static: `\toprule`/`\midrule` without `booktabs` | Package not loaded | Add `\usepackage{booktabs}` | Replacing rules with `\hline` silently | Rebuild; rules still render |
