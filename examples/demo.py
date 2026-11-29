@@ -4,7 +4,7 @@
 It runs, in order:
     build.py --dry-run   -> build.json   (expected status: missing_runtime here)
     lint.py              -> lint.json
-    logparse.py   x6     -> logparse/*.json  (4 .log + 2 .blg fixtures)
+    logparse.py   x7     -> logparse/*.json  (4 .log + 3 bibliography logs)
     fixplan.py           -> fixplan.json  (merged, ordered, with a guard run)
     report.py            -> result.json   (preserves a synthetic output_contract)
 
@@ -35,9 +35,9 @@ EXPECTED_FIRST = {
     "missing-dollar.log": "missing-math-shift",
     "undefined-citation.log": None,          # warnings only
     "overfull-rerun.log": None,              # warnings only
-    "bibtex-warnings.blg": None,             # warnings only
-    "bibtex-missing-db.blg": "missing-file",
-    "biber-warnings.blg": None,              # warnings only
+    "bibtex-warnings.blg.txt": None,         # warnings only
+    "bibtex-missing-db.blg.txt": "missing-file",
+    "biber-warnings.blg.txt": None,          # warnings only
 }
 
 CONTRACT = {
@@ -177,8 +177,8 @@ def main(argv=None):
           any(e["cascaded"] and e["file"].endswith(".aux") for e in cascaded["errors"]))
     check("undefined citation fixture still requests a rerun",
           parsed["undefined-citation.log"]["rerun_required"] is True)
-    check("biber .blg is parsed as biber",
-          parsed["biber-warnings.blg"]["source_kind"] == "biber")
+    check("biber log is parsed as biber by content, not by extension",
+          parsed["biber-warnings.blg.txt"]["source_kind"] == "biber")
 
     # 4. fixplan (merged) + guard
     print("\n[4/5] fixplan.py")
