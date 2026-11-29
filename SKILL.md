@@ -55,7 +55,7 @@ All commands below use `python3`. If `python3` is not on PATH, run
 `command -v python3 || command -v python` first and use the interpreter it
 prints. Nothing here needs third-party Python packages or network access.
 
-## Six-step workflow
+## Seven-step workflow
 
 ### 1. Intake (≤ 60 s)
 
@@ -140,12 +140,43 @@ The guard fails (exit 2) when an edit drops citations, `\ref`s, figures, tables,
 equations, labels, or more than 10 % of the body text. This is the machine-
 checkable version of "don't delete content to pass the build".
 
-### 6. Report (≤ 60 s)
+### 6. Apply the mechanical subset (≤ 120 s)
+
+Diagnosis is not a deliverable. Three classes can be fixed without guessing what
+the author meant, and only these are attempted:
+
+| Class | What the script writes |
+|-------|------------------------|
+| `PKG-MISSING-GRAPHICX` / `PKG-MISSING-BOOKTABS` | one `\usepackage{...}` line in the preamble |
+| `LBL-DUP` | renames the **shadowed** label; keeps the definition every `\ref` already resolves to |
+| `ENV-UNCLOSED` | one `\end{...}` before `\end{document}` or at end of file |
+
+```bash
+python3 scripts/apply.py --root /app/work --lint /app/output/lint.json \
+    --build /app/output/build.json --verify --out /app/output/apply.json
+```
+
+Rules enforced in code, not prose:
+
+- **no line of content is ever deleted** — the guard compares the diff and rejects
+  any deletion or any rewritten line whose only allowed change is a label token;
+- every change is recorded with file, line, before and after;
+- when `--verify` is given, the project is rebuilt; if hard errors increase or a
+  new error class appears, files are restored from `.apply-backup/` and `status`
+  becomes `rolled_back`.
+
+Renames carry `needs_human: true`: keeping the later definition preserves current
+`\ref` targets, but if the earlier one was the intended target, the two names
+must be swapped by hand. Everything outside these three classes belongs to the
+agent or the author — `apply.py` will not touch it.
+
+### 7. Report (≤ 60 s)
 
 ```bash
 python3 scripts/report.py --case /input/case.json --build /app/output/build.json \
     --lint /app/output/lint.json --plan /app/output/fixplan.json \
-    --log /app/output/log.json --outputs-dir /app/output --out /app/output/result.json
+    --apply /app/output/apply.json --log /app/output/log.json \
+    --outputs-dir /app/output --out /app/output/result.json
 ```
 
 `result.json` copies every `output_contract` field verbatim. If a skill field
@@ -245,9 +276,11 @@ scripts/build.py             orchestrator, rounds, convergence, fingerprint
 scripts/logparse.py          .log / .blg -> structured JSON + cascade marking
 scripts/lint.py              static checks, no TeX required
 scripts/fixplan.py           ordered plan, blast radius, deletion guard
+scripts/apply.py             applies the three mechanical classes, with rollback
 scripts/report.py            result.json with contract preservation
 scripts/audit.py             resource caps, encoding, path leakage self-check
 scripts/selftest_build.py    fake-engine test of round/convergence/failure verdicts
+scripts/selftest_apply.py    no-TeX test of apply planning, guard and rollback
 examples/demo.py             offline end-to-end demo (--check asserts outcomes)
 examples/broken-article/     project with 12 deliberately planted defects
                              (includes template-manifest.json as a manifest example)
