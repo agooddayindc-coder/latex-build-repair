@@ -18,7 +18,9 @@ MAIN = r"""\documentclass{article}
 \usepackage{amsmath}
 \begin{document}
 \section{First}\label{sec:a}
+\citet{smith2019}
 \includegraphics{figures/x}
+\href{https://example.org}{a link}
 \input{part}
 \end{document}
 """
@@ -51,8 +53,14 @@ def main():
     apply_out = os.path.join(root, "apply.json")
     A.main(["--root", root, "--lint", lint_out, "--out", apply_out, "--dry-run"])
     rep = json.load(open(apply_out, encoding="utf-8"))
-    check("dry run reports three classes", rep["status"] == "dry_run" and len(rep["changes"]) == 3,
+    check("dry run reports three classes", rep["status"] == "dry_run"
+          and {c["class"] for c in rep["changes"]} == {"add-package", "rename-shadowed-label", "close-environment"},
           ",".join(sorted({c["class"] for c in rep["changes"]})))
+    check("dry run merges the early packages into one line",
+          any(c.get("packages") and set(c["packages"]) >= {"graphicx", "natbib"} for c in rep["changes"]),
+          str([c.get("packages") for c in rep["changes"] if c.get("packages")]))
+    check("dry run keeps hyperref for the end of the preamble",
+          any(c.get("late") for c in rep["changes"]))
     check("dry run leaves files untouched", open(os.path.join(root, "main.tex"), encoding="utf-8").read() == MAIN)
 
     # 2. real run
@@ -62,7 +70,13 @@ def main():
     new_part = open(os.path.join(root, "part.tex"), encoding="utf-8").read()
     check("status applied", rep["status"] == "applied", rep["status"])
     check("guard passed", rep["guard"]["passed"] is True, rep["guard"]["reason"])
-    check("graphicx inserted once", new_main.count("\\usepackage{graphicx}") == 1)
+    check("packages inserted once", new_main.count("\\usepackage{") - MAIN.count("\\usepackage{") == 2,
+          str([l for l in new_main.split("\n") if l.startswith("\\usepackage")]))
+    check("natbib and graphicx share one line",
+          any(("natbib" in l and "graphicx" in l) for l in new_main.split("\n")))
+    href_line = next((i for i, l in enumerate(new_main.split("\n")) if "hyperref" in l), -1)
+    doc_line = next((i for i, l in enumerate(new_main.split("\n")) if "\\begin{document}" in l), -1)
+    check("hyperref sits just before the document body", 0 < href_line < doc_line)
     check("later duplicate keeps its name", "\\label{sec:a}\n" in new_part)
     check("earlier duplicate renamed", "\\label{sec:a-shadow1}" in new_main)
     check("itemize closed", "\\end{itemize}" in new_part)
