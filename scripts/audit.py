@@ -6,6 +6,7 @@ Checks the platform resource contract and the authoring hygiene rules:
   * every shipped file decodes as UTF-8
   * no Windows absolute paths, no personal home directories
   * documentation and scripts call python3, not a bare python
+  * no file extensions the submission precheck rejects (.blg, .aux, .bbl, .out, .pyc)
 
 Generated directories (.tmp, demo-out, __pycache__) are ignored.
 
@@ -29,6 +30,9 @@ WIN_ABS = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]{1,2}[A-Za-z]")
 HOME_PATHS = re.compile(r"(/home/[A-Za-z]|/Users/[A-Za-z]|[A-Za-z]:\\Users\\[A-Za-z])")
 BARE_PYTHON = re.compile(r"(?:^|[\s`$>(])python\s+(?:-|scripts/|examples/|\w+\.py)")
 TEXT_EXT = {".md", ".py", ".json", ".txt", ".tex", ".bib", ".yaml", ".yml", ".cfg", ".toml"}
+# Extensions the submission precheck has been observed to reject outright.
+# .blg was rejected on 2026-11-29: "unsupported Skill resource: biber-warnings.blg".
+REJECTED_EXT = {".blg", ".aux", ".bbl", ".out", ".pyc", ".zip", ".exe", ".dll", ".so"}
 
 
 def walk(root):
@@ -63,6 +67,9 @@ def main(argv=None):
         if size > MAX_FILE_BYTES:
             violations.append({"rule": "file_size", "path": rel,
                                "detail": "%d B exceeds the 500 KB cap" % size})
+        if ext in REJECTED_EXT:
+            violations.append({"rule": "extension", "path": rel,
+                               "detail": "%s is rejected by the submission precheck; rename it (e.g. %s.txt) or drop it" % (ext, ext)})
         if ext in TEXT_EXT:
             with open(path, "rb") as fh:
                 raw = fh.read()
