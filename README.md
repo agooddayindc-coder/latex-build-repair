@@ -47,7 +47,7 @@ python3 scripts/fixplan.py --lint /app/output/lint.json --log /app/output/log.js
 python3 scripts/fixplan.py --lint /app/output/lint.json \
         --guard /app/work/before.tex /app/work/after.tex --out /app/output/guard.json
 
-# 6) 应用四类机械修复：改宏名拼写 / 补宏包 / 重命名被遮蔽的 label / 补 \end
+# 6) 应用五类机械修复：改宏名拼写 / 补宏包 / 重命名被遮蔽的 label / 补 \end / 补列定义
 #    带备份与回滚；--verify 会重新编译，错误数上升就整体还原
 python3 scripts/apply.py --root /app/work --lint /app/output/lint.json \
         --log /app/output/log.json --build /app/output/build.json \
