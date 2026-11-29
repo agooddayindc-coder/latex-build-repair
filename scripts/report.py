@@ -131,6 +131,7 @@ def main(argv=None):
     ap.add_argument("--plan", default=None)
     ap.add_argument("--log", action="append", default=[], help="logparse JSON (repeatable)")
     ap.add_argument("--changes", default=None, help="JSON list of applied edits")
+    ap.add_argument("--apply", default=None, help="apply.json from apply.py")
     ap.add_argument("--out", default=None, help="result.json path")
     ap.add_argument("--status", default="auto",
                     choices=["auto", "complete", "partial", "missing_runtime", "failed"])
@@ -144,7 +145,8 @@ def main(argv=None):
     lint = load(args.lint)
     plan = load(args.plan)
     logs = [l for l in (load(p) for p in args.log) if l]
-    changes = load(args.changes) or []
+    apply_js = load(args.apply) or {}
+    changes = load(args.changes) or (apply_js.get("changes") or [])
 
     status, status_reason = decide_status(build, lint, plan)
     if args.status != "auto":
@@ -163,6 +165,7 @@ def main(argv=None):
         "build": build or {"available": False, "reason": "no build.json supplied"},
         "compile_evidence": compile_evidence(build, plan, logs),
         "changes": changes,
+        "apply": {k: apply_js.get(k) for k in ("status", "guard", "verification")} if apply_js else {},
         "lint_summary": (lint or {}).get("summary") or {"available": False},
         "sources": [],
         "uncertainty": [],
@@ -200,7 +203,7 @@ def main(argv=None):
     # evidence trail
     srcs = []
     for role, path in (("case", args.case), ("build", args.build), ("lint", args.lint),
-                       ("fixplan", args.plan), ("changes", args.changes)):
+                       ("fixplan", args.plan), ("changes", args.changes), ("apply", args.apply)):
         if path and os.path.isfile(path):
             srcs.append({"kind": role, "path": os.path.basename(path), "sha256": sha256(path)})
     for p in args.log:
