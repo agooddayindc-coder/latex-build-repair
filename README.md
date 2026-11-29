@@ -36,7 +36,7 @@ python3 scripts/lint.py --root /app/work --out /app/output/lint.json
 python3 scripts/build.py --root /app/work --out /app/output/build.json \
         --deadline 300 --max-rounds 4
 
-# 3) 解析日志（.log 与 BibTeX/biber 的 .blg；样本以 .blg.txt 存放，见下方说明）
+# 3) 解析日志（.log 与 BibTeX/biber 的 .blg；样本统一加 .txt 后缀，见下方说明）
 python3 scripts/logparse.py --log /app/work/main.log --out /app/output/log.json
 
 # 4) 生成按修复顺序排列的计划
@@ -103,7 +103,7 @@ latex-build-repair/
   scripts/selftest_build.py     注入假引擎，离线验证轮次/收敛/失败判定（无需 TeX）
   examples/demo.py              离线端到端演示（--check 断言）
   examples/broken-article/      埋了 12 处缺陷的最小工程（含 refs.bib、sections/、figures/、template-manifest.json）
-  examples/sample-logs/         4 份 .log + 3 份 .blg.txt 真实格式样本
+  examples/sample-logs/         4 份 .log.txt + 3 份 .blg.txt 真实格式样本（扩展名加 .txt 才能过预检）
 ```
 
 ## 版本与自查
