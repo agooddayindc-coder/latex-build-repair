@@ -51,11 +51,12 @@ class FakeProc(object):
         self.stderr = b""
 
 
-def install_fake(mode):
+def install_fake(mode, workdir):
     state = {"calls": 0}
 
     def fake_run(cmd, **kwargs):
-        cwd = kwargs.get("cwd") or os.getcwd()
+        # never fall back to the process CWD: it may be the installed skill directory
+        cwd = kwargs.get("cwd") or workdir
         if "--version" in cmd:
             return FakeProc(0)
         state["calls"] += 1
@@ -106,7 +107,7 @@ def main():
         root = tempfile.mkdtemp(prefix="lbr-selftest-%s-" % mode)
         with open(os.path.join(root, "main.tex"), "w", encoding="utf-8") as fh:
             fh.write(MAIN)
-        install_fake(mode)
+        install_fake(mode, root)
         print("\nmode=%s" % mode)
         res = run_build(root, max_rounds=4)
         print("    status=%s rounds=%d converged=%s"
