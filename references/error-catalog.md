@@ -49,6 +49,7 @@ skill directory. Commands use `python3`; if it is absent run
 | `TPL-MISSING` | manifest: required command/env absent | Template requirement unmet | Add the field using the template skeleton | Copying front matter from another paper | Manifest check clears |
 | `ENC-NON-UTF8` / `ENC-BOM` | static: decode failure / BOM | Legacy encoding | Re-save as UTF-8; strip BOM | Deleting accented characters | `lint.py` ENC-* clears |
 | `ENC-CJK-NOSUPPORT` | static: CJK text, no CJK package | Wrong engine setup | `ctex` (pdfLaTeX) or `xeCJK`+`fontspec` (XeLaTeX) | Transliterating the text | Rebuild; glyphs render |
+| `latexmk-unusable` | stderr: `MiKTeX could not find the script engine 'perl'`, no job `.log` written | `latexmk` is a Perl program: the wrapper exists on PATH but the interpreter does not | Run the manual multi-pass instead (`build.py` probes `latexmk -v` and falls back automatically) | Treating "latexmk exists" as "latexmk works"; reporting a build failure with no log to read | `build.py --no-latexmk --root <project>` writes a real `.log` and a first error |
 
 ## Cascade rules used by `logparse.py`
 
