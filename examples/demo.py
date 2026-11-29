@@ -230,10 +230,13 @@ def main(argv=None):
     run(["scripts/apply.py", "--root", rel(work_copy), "--lint", rel(lint_path),
          "--out", apply_path])
     applied = load(apply_path)
-    print("      status=%s changes=%d guard=%s"
-          % (applied["status"], len(applied["changes"]), applied["guard"]["passed"]))
+    print("      status=%s changes=%d guard=%s advices=%d"
+          % (applied["status"], len(applied["changes"]), applied["guard"]["passed"],
+             len(applied.get("advisories") or [])))
     for ch in applied["changes"]:
         print("        [%s] %s:%s -> %s" % (ch["class"], ch["file"], ch["line"], ch["after"]))
+    for adv in applied.get("advisories") or []:
+        print("        [advice] %s %s:%s" % (adv["class"], adv["file"], adv.get("line")))
 
     print("\n[6/6] report.py")
     case_path = os.path.join(out_dir, "case.json")
@@ -265,6 +268,10 @@ def main(argv=None):
           {"add-package", "rename-shadowed-label", "close-environment"},
           ",".join(sorted({c["class"] for c in applied["changes"]})))
     check("apply kept the guard green", applied["guard"]["passed"] is True)
+    check("a deviating row is reported, not rewritten",
+          any(a["class"] == "row-cell-count" and a.get("rows") == [34]
+              for a in applied.get("advisories") or []),
+          str([(a["class"], a.get("rows")) for a in applied.get("advisories") or []]))
     check("apply never touched the bundled fixture",
           open(os.path.join(PROJECT, "sections/results.tex"), encoding="utf-8").read().count("\\end{itemize}") == 0)
     check("result carries the applied changes", len(result["changes"]) == 3)
