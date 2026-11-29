@@ -147,7 +147,7 @@ the author meant, and only these are attempted:
 
 | Class | What the script writes |
 |-------|------------------------|
-| `PKG-MISSING-GRAPHICX` / `PKG-MISSING-BOOKTABS` | one `\usepackage{...}` line in the preamble |
+| `PKG-MISSING-<PKG>` (graphicx, booktabs, natbib, hyperref, xcolor, siunitx, amsmath, amssymb, multirow, bm, tabularx, longtable, makecell) | one `\usepackage{...}` line in the preamble; `hyperref` is placed after the other packages |
 | `LBL-DUP` | renames the **shadowed** label; keeps the definition every `\ref` already resolves to |
 | `ENV-UNCLOSED` | one `\end{...}` before `\end{document}` or at end of file |
 
@@ -164,6 +164,11 @@ Rules enforced in code, not prose:
 - when `--verify` is given, the project is rebuilt; if hard errors increase or a
   new error class appears, files are restored from `.apply-backup/` and `status`
   becomes `rolled_back`.
+
+The package list is a table, not a chain of `if`s: adding a row in
+`lint.PACKAGE_RULES` both reports the problem and makes `apply.py` able to fix it.
+Only commands with a single known provider are listed — a command several packages
+define is reported as unsupported rather than guessed at.
 
 Renames carry `needs_human: true`: keeping the later definition preserves current
 `\ref` targets, but if the earlier one was the intended target, the two names
