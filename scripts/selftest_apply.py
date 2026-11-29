@@ -23,6 +23,10 @@ MAIN = r"""\documentclass{article}
 \includegraphics{figures/x}
 \href{https://example.org}{a link}
 \input{part}
+\begin{tabular}{lrr}
+a & b & c & d \\
+e & f & g & h \\
+\end{tabular}
 \end{document}
 """
 
@@ -60,9 +64,10 @@ def main():
     apply_out = os.path.join(root, "apply.json")
     A.main(["--root", root, "--lint", lint_out, "--log", log_path, "--out", apply_out, "--dry-run"])
     rep = json.load(open(apply_out, encoding="utf-8"))
-    check("dry run reports four classes", rep["status"] == "dry_run"
+    check("dry run reports five classes", rep["status"] == "dry_run"
           and {c["class"] for c in rep["changes"]} ==
-          {"add-package", "rename-shadowed-label", "close-environment", "fix-macro-typo"},
+          {"add-package", "rename-shadowed-label", "close-environment",
+           "fix-macro-typo", "fix-column-spec"},
           ",".join(sorted({c["class"] for c in rep["changes"]})))
     check("dry run merges the early packages into one line",
           any(c.get("packages") and set(c["packages"]) >= {"graphicx", "natbib"} for c in rep["changes"]),
@@ -80,6 +85,7 @@ def main():
     check("guard passed", rep["guard"]["passed"] is True, rep["guard"]["reason"])
     check("packages inserted once", new_main.count("\\usepackage{") - MAIN.count("\\usepackage{") == 2,
           str([l for l in new_main.split("\n") if l.startswith("\\usepackage")]))
+    check("column spec widened when every row agrees", "\\begin{tabular}{lrrr}" in new_main)
     check("typo corrected from log evidence", "\\textbf{note}" in new_main and "\\tExtbf" not in new_main)
     check("ambiguous tokens are left alone", A.suggest_macro("\\foo") == (None, None))
     check("real commands are not 'fixed'", A.suggest_macro("\\textbf") == (None, None))
