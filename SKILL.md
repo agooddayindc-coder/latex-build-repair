@@ -100,7 +100,7 @@ python3 scripts/logparse.py --log /app/work/main.log --out /app/output/log.json
 generated `.aux`/`.bbl` is marked `cascaded: true` with `caused_by`. Fix the
 root cause; ignore the numbered noise.
 
-`.blg` files are parsed too (BibTeX `Warning--`, biber `WARN -`/`ERROR -`).
+`.blg` files are parsed too (BibTeX `Warning--`, biber `WARN -`/`ERROR -`). The type is decided by content, not by extension, so a bibliography log renamed to `.blg.txt` still parses as biber/bibtex.
 
 ### 4. Plan, don't patch blindly (≤ 120 s)
 
@@ -251,7 +251,8 @@ scripts/selftest_build.py    fake-engine test of round/convergence/failure verdi
 examples/demo.py             offline end-to-end demo (--check asserts outcomes)
 examples/broken-article/     project with 12 deliberately planted defects
                              (includes template-manifest.json as a manifest example)
-examples/sample-logs/        4 .log + 3 .blg fixtures in real TeX format
+examples/sample-logs/        4 .log + 3 .blg.txt fixtures in real TeX format
+                             (the .txt suffix is required: the platform rejects .blg)
 ```
 
 Version 1.0. No network, no third-party packages, no bundled binaries.
