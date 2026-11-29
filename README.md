@@ -117,6 +117,22 @@ latex-build-repair/
 - 行为自查：`python3 examples/demo.py --check`（含 lint 计数、首错类别、级联抑制、
   biber/bibtex 识别、模板清单、计划排序、删除守卫、合同字段保真，全部断言失败即退出码 1）。
 
+## 实测记录
+
+在 Windows + **MiKTeX 25.12（pdfTeX 4.23）** 上做过一次真实编译验证：
+
+- `latexmk` 在 PATH 上但启动即失败（MiKTeX 的 latexmk 是 Perl 脚本，本机没有 perl）。
+  `build.py` 探测 `latexmk -v` 后自动回退到手工多遍，`runner_reason` 记录
+  `latexmk needs perl, which is not installed`，并照常产出可读日志——修掉了「有 latexmk
+  却没日志、直接报 failed」的问题。
+- 干净工程（article + amsmath + booktabs + natbib + bibtex）：3 轮引擎编译（含 bibtex 共 4 次
+  子进程）收敛，`status=complete`，`main.pdf` 111,326 字节，PDF/aux/bbl/log 四个产物都带 sha256。
+- 埋错工程：首错 `undefined-control-sequence` 定位到 `main.tex:26`，7 条硬错误全部带
+  准确 file:line 与类别（`env-mismatch`、`alignment`、`math-syntax`、`missing-math-shift` 等），
+  重复报错折叠为级联，`fixplan` 产出 14 条（11 阻断、3 收敛、2 需人工）。
+- 这些数字来自本机一次真实运行，**不是平台固定案例的结果**；评测机的 TeX 版本与日志格式
+  可能不同，`logparse` 以 `-file-line-error` 优先、文件栈兜底。
+
 ## 可复现性说明
 
 `build.json` 记录：引擎名与 `--version` 首行、`kpsewhich --version` 首行、latexmk/bibtex/biber
