@@ -129,6 +129,65 @@ def load_manifest(path):
         return json.load(fh)
 
 
+# command/environment -> providing package. Only rules with a unique provider are
+# worth reporting: a command that several packages define cannot be auto-fixed.
+# "provides" lists the packages that satisfy the rule (the first one is inserted).
+PACKAGE_RULES = [
+    {"package": "graphicx", "provides": ["graphicx", "graphics"], "severity": "error",
+     "pattern": r"\\includegraphics\b",
+     "message": "\\includegraphics is used but graphicx is not loaded in the preamble",
+     "hint": "add \\usepackage{graphicx}; without it the command is undefined"},
+    {"package": "booktabs", "provides": ["booktabs"], "severity": "warning",
+     "pattern": r"\\(?:toprule|midrule|bottomrule|cmidrule)\b",
+     "message": "booktabs rules are used but booktabs is not loaded in the preamble",
+     "hint": "add \\usepackage{booktabs}; otherwise \\toprule/\\midrule are undefined"},
+    {"package": "natbib", "provides": ["natbib", "biblatex"], "severity": "error",
+     "pattern": r"\\(?:citet|citep|citealt|citealp|citeauthor|citeyear|citeyearpar)\b",
+     "message": "author-year citation commands are used but natbib is not loaded",
+     "hint": "add \\usepackage{natbib}, or switch the commands to \\cite for a plain style"},
+    {"package": "hyperref", "provides": ["hyperref", "url"], "severity": "error",
+     "pattern": r"\\(?:href|url)\b",
+     "message": "\\href/\\url is used but hyperref is not loaded",
+     "hint": "add \\usepackage{hyperref}; load it late, after nearly every other package"},
+    {"package": "xcolor", "provides": ["xcolor", "color"], "severity": "error",
+     "pattern": r"\\(?:textcolor|colorbox|fcolorbox|definecolor)\b",
+     "message": "colour commands are used but xcolor is not loaded",
+     "hint": "add \\usepackage{xcolor}"},
+    {"package": "siunitx", "provides": ["siunitx"], "severity": "error",
+     "pattern": r"\\SI\b|\\si\b|\\num\b",
+     "message": "\\SI/\\si/\\num come from siunitx, which is not loaded",
+     "hint": "add \\usepackage{siunitx}, or write the unit in plain text with a non-breaking space"},
+    {"package": "multirow", "provides": ["multirow"], "severity": "error",
+     "pattern": r"\\multirow\b",
+     "message": "\\multirow comes from the multirow package, which is not loaded",
+     "hint": "add \\usepackage{multirow}"},
+    {"package": "bm", "provides": ["bm"], "severity": "error",
+     "pattern": r"\\bm\b",
+     "message": "\\bm comes from the bm package, which is not loaded",
+     "hint": "add \\usepackage{bm}, or use \\boldsymbol from amsmath"},
+    {"package": "amssymb", "provides": ["amssymb", "amsfonts"], "severity": "error",
+     "pattern": r"\\mathbb\b|\\mathfrak\b",
+     "message": "\\mathbb/\\mathfrak come from amssymb (amsfonts), which is not loaded",
+     "hint": "add \\usepackage{amssymb}"},
+    {"package": "amsmath", "provides": ["amsmath", "mathtools"], "severity": "error",
+     "pattern": r"\\begin\{(?:align|align\*|gather|gather\*|split|cases|matrix|pmatrix|bmatrix|vmatrix)\}",
+     "message": "this math environment is provided by amsmath, which is not loaded",
+     "hint": "add \\usepackage{amsmath}"},
+    {"package": "tabularx", "provides": ["tabularx"], "severity": "error",
+     "pattern": r"\\begin\{tabularx\}",
+     "message": "tabularx environment used but the package is not loaded",
+     "hint": "add \\usepackage{tabularx} and give the target width as the first argument"},
+    {"package": "longtable", "provides": ["longtable"], "severity": "error",
+     "pattern": r"\\begin\{longtable\}",
+     "message": "longtable environment used but the package is not loaded",
+     "hint": "add \\usepackage{longtable}"},
+    {"package": "makecell", "provides": ["makecell"], "severity": "error",
+     "pattern": r"\\makecell\b|\\thead\b",
+     "message": "\\makecell/\\thead come from the makecell package, which is not loaded",
+     "hint": "add \\usepackage{makecell}"},
+]
+
+
 class Linter(object):
     def __init__(self, root, manifest=None):
         self.root = os.path.abspath(root)
@@ -358,16 +417,14 @@ class Linter(object):
             else:
                 seen[name] = ln
         self.file_packages[path] = [name for name, _ln in pkgs]
-        if "\\includegraphics" in masked:
-            self.used.add("includegraphics")
-            if "includegraphics" not in self.used_first:
-                pos = masked.find("\\includegraphics")
-                self.used_first["includegraphics"] = (path, line_of(starts, pos))
-        if "\\toprule" in masked or "\\midrule" in masked:
-            self.used.add("booktabs")
-            if "booktabs" not in self.used_first:
-                pos = min([p for p in (masked.find("\\toprule"), masked.find("\\midrule")) if p >= 0])
-                self.used_first["booktabs"] = (path, line_of(starts, pos))
+        for rule in PACKAGE_RULES:
+            pkg = rule["package"]
+            if pkg in self.used:
+                continue
+            m = re.search(rule["pattern"], masked)
+            if m:
+                self.used.add(pkg)
+                self.used_first.setdefault(pkg, (path, line_of(starts, m.start())))
 
         # figures
         for m in re.finditer(r"\\includegraphics\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}", masked):
@@ -462,16 +519,14 @@ class Linter(object):
                          "hyperref is loaded before %d later packages (%s)"
                          % (len(after), ", ".join(after[:4])),
                          "load hyperref late in the preamble; only cleveref/glossaries belong after it")
-        if "includegraphics" in self.used and not ({"graphicx", "graphics"} & set(pkgs)):
-            where = self.used_first.get("includegraphics", (self.main, 0))
-            self.add("error", "PKG-MISSING-GRAPHICX", where[0], where[1],
-                     "\\includegraphics is used but graphicx is not loaded in the preamble",
-                     "add \\usepackage{graphicx}; without it the command is undefined")
-        if "booktabs" in self.used and "booktabs" not in pkgs:
-            where = self.used_first.get("booktabs", (self.main, 0))
-            self.add("warning", "PKG-MISSING-BOOKTABS", where[0], where[1],
-                     "booktabs rules are used but booktabs is not loaded in the preamble",
-                     "add \\usepackage{booktabs}; otherwise \\toprule/\\midrule are undefined")
+        loaded = set(pkgs)
+        for rule in PACKAGE_RULES:
+            pkg = rule["package"]
+            if pkg not in self.used or loaded & set(rule["provides"]):
+                continue
+            where = self.used_first.get(pkg, (self.main, 0))
+            self.add(rule["severity"], "PKG-MISSING-" + pkg.upper(), where[0], where[1],
+                     rule["message"], rule["hint"])
 
     def check_crossrefs(self):
         for key, path, ln in self.refs:
